@@ -19,20 +19,29 @@ val mod_name: String by project
 val mod_version: String by project
 val mod_id: String by project
 
-val necronomicon_version: String by project
+val necronomicon_version_12101: String by project
+val necronomicon_version_12001: String by project
+val necronomicon_version_11902: String by project
+
+val playeranimator_version_12101: String by project
 val playeranimator_version_12001: String by project
 val playeranimator_version_11902: String by project
 
-val spellengine_version: String by project
+val spellengine_version_12101: String by project
+val spellengine_version_12001: String by project
+val spellengine_version_11902: String by project
 
 preprocess {
     vars.put("MODERN", if (project.platform.mcMinor >= 16) 1 else 0)
 }
-
-blossom {
-    replaceToken("@NAME@", mod_name)
-    replaceToken("@ID@", mod_id)
-    replaceToken("@VER@", mod_version)
+sourceSets {
+    main {
+        blossom {
+//            property("@NAME@", mod_name)
+//            property("@ID@", mod_id)
+//            property("@VER@", mod_version)
+        }
+    }
 }
 
 version = mod_version
@@ -55,7 +64,6 @@ loom {
 
     }
 
-    mixin.defaultRefmapName.set("${mod_id}.refmap.json")
 }
 
 repositories {
@@ -75,29 +83,37 @@ val shade: Configuration by configurations.creating {
 }
 
 dependencies {
-    if (project.platform.isFabric) {
-        modImplementation("maven.modrinth:necronomicon:${necronomicon_version}-fabric")
-        
-        modImplementation("maven.modrinth:playeranimator:${playeranimator_version_12001}-fabric")
-
-        if (project.platform.mcMinor == 20) {
-            include("maven.modrinth:playeranimator:${playeranimator_version_12001}-fabric")
-        } else {
-            include("maven.modrinth:playeranimator:${playeranimator_version_11902}-fabric")
-        }
-    } else if (project.platform.isForge) {
-        implementation("maven.modrinth:necronomicon:${necronomicon_version}-forge")
-
-        implementation("maven.modrinth:playeranimator:${playeranimator_version_12001}-forge")
-        
-        if (project.platform.mcMinor == 20) {
-            include("maven.modrinth:playeranimator:${playeranimator_version_12001}-forge")
-        } else {
-            include("maven.modrinth:playeranimator:${playeranimator_version_11902}-forge")
-        }
+    val necronomicon_version = when (project.platform.mcMinor) {
+        21 -> necronomicon_version_12101
+        20 -> necronomicon_version_12001
+        else -> necronomicon_version_11902
+    }
+    val playeranimator_version = when (project.platform.mcMinor) {
+        21 -> playeranimator_version_12101
+        20 -> playeranimator_version_12001
+        else -> playeranimator_version_11902
+    }
+    val spellengine_version = when (project.platform.mcMinor) {
+        21 -> spellengine_version_12101
+        20 -> spellengine_version_12001
+        else -> spellengine_version_11902
     }
 
-    implementation("maven.modrinth:spell-engine:${spellengine_version}+1.20.1-fabric")
+    implementation("maven.modrinth:spell-engine:${spellengine_version}-fabric");
+
+    when {
+        project.platform.isFabric -> {
+            modImplementation("maven.modrinth:necronomicon:${necronomicon_version}-fabric");
+            modImplementation("maven.modrinth:playeranimator:${playeranimator_version}-fabric");
+            include("maven.modrinth:playeranimator:${playeranimator_version}-fabric");
+        }
+        project.platform.isForge -> {
+            implementation("maven.modrinth:necronomicon:${necronomicon_version}-neoforge");
+            implementation("maven.modrinth:playeranimator:${playeranimator_version}-forge");
+            include("maven.modrinth:playeranimator:${playeranimator_version}-forge");
+        }
+        else -> {}
+    }
 
     implementation("org.joml:joml:1.10.5")
     //include("org.joml:joml:1.10.5")
@@ -106,11 +122,7 @@ dependencies {
 tasks.processResources {
     inputs.property("id", mod_id)
     inputs.property("name", mod_name)
-    val java = if (project.platform.mcMinor >= 18) {
-        17
-    } else {
-        if (project.platform.mcMinor == 17) 16 else 8
-    }
+    val java = if (project.platform.mcMinor >= 21) 21 else 17
     val compatLevel = "JAVA_${java}"
     inputs.property("java", java)
     inputs.property("java_level", compatLevel)
@@ -265,6 +277,7 @@ fun getInternalMcVersionStr(): String {
 
 fun getMcVersionList(): List<String> {
     return when (project.platform.mcVersionStr) {
+        "1.21.1" -> listOf("1.21", "1.21.1")
         "1.20.1" -> listOf("1.20", "1.20.1")
         "1.19.2" -> listOf("1.19.2")
         else -> error("Unknown version")
